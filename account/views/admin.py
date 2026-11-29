@@ -175,7 +175,8 @@ class GenerateUserAPI(APIView):
             return self.error("Username should not more than 32 characters")
         if data["number_from"] > data["number_to"]:
             return self.error("Start number must be lower than end number")
-        if not USERNAME_RE.match(f"{data['prefix']}0{data['suffix']}"):
+        prefix, suffix = data["prefix"], data["suffix"]
+        if not USERNAME_RE.match(f"{prefix}0{suffix}"):
             return self.error(USERNAME_ERROR)
 
         file_id = rand_str(8)
