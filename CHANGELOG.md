@@ -3,6 +3,12 @@
 Las notas de administración se leen de este archivo del repositorio instalado.
 Una entrada no confirma que la versión haya sido desplegada.
 
+## [2.2.4] - 2026-11-29
+
+### Cuentas
+- El nombre de usuario solo admite letras, números y . _ - @ + (sin espacios, barras ni HTML) al registrarse, importar o generar usuarios; las cuentas existentes no cambian.
+- Una lectura que coincide con un cierre de sesión ya no responde 400 (la sesión borrada no se vuelve a guardar).
+
 ## [2.2.3] - 2026-11-05
 
 ### Tutor

@@ -21,6 +21,17 @@ def validate_password_strength(value):
     return value
 
 
+USERNAME_RE = re.compile(r"^[\w.@+-]+\Z")
+USERNAME_ERROR = "El usuario solo puede tener letras, números y los signos . _ - @ + (sin espacios)."
+
+
+def validate_username(value):
+    # Los nombres con espacios, barras o HTML rompen los enlaces al perfil y al ranking.
+    if not USERNAME_RE.match(value or ""):
+        raise serializers.ValidationError(USERNAME_ERROR)
+    return value
+
+
 class UserLoginSerializer(serializers.Serializer):
     username = serializers.CharField()
     password = serializers.CharField()
@@ -33,7 +44,7 @@ class UsernameOrEmailCheckSerializer(serializers.Serializer):
 
 
 class UserRegisterSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=32)
+    username = serializers.CharField(max_length=32, validators=[validate_username])
     password = serializers.CharField(min_length=8, validators=[validate_password_strength])
     email = serializers.EmailField(max_length=64)
     real_name = serializers.CharField(max_length=32, allow_blank=True, required=False)

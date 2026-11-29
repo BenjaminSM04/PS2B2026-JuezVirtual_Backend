@@ -193,6 +193,19 @@ class UserRegisterAPITest(CaptchaTest):
         response = self.client.post(self.register_url, data=self.data)
         self.assertTrue(response.data["error"] is not None)
 
+    def test_register_rejects_unsafe_username(self):
+        for username in ["juan perez", "<b>x</b>", "a/b?c=1", "\U0001F600"]:
+            self.data["username"] = username
+            self.data["captcha"] = self._set_captcha(self.client.session)
+            response = self.client.post(self.register_url, data=self.data)
+            self.assertEqual(response.data["error"], "invalid-username", username)
+        self.assertFalse(User.objects.filter(email=self.data["email"]).exists())
+
+    def test_register_accepts_common_usernames(self):
+        self.data["username"] = "Juan.Pérez-2026_univalle@edu"
+        response = self.client.post(self.register_url, data=self.data)
+        self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"})
+
     def test_register_with_correct_info(self):
         response = self.client.post(self.register_url, data=self.data)
         self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"})
@@ -636,6 +649,12 @@ class AdminUserTest(APITestCase):
         # successfully created 2 users
         self.assertEqual(User.objects.all().count(), 4)
 
+    def test_import_rejects_unsafe_username(self):
+        data = {"users": [["user one", "pass1", "eami1@e.com", "user1"]]}
+        resp = self.client.post(self.url, data)
+        self.assertEqual(resp.data["error"], "error")
+        self.assertEqual(User.objects.all().count(), 2)
+
     def test_import_duplicate_user(self):
         data = {"users": [["user1", "pass1", "eami1@e.com", "user1"],
                           ["user1", "pass1", "eami1@e.com", "user1"]]
@@ -698,3 +717,34 @@ class OpenAPIAppkeyAPITest(APITestCase):
         resp = self.client.post(self.url, data={})
         self.assertSuccess(resp)
         self.assertEqual(resp.data["data"]["appkey"], User.objects.get(username=self.user.username).open_api_appkey)
+
+
+class SafeSessionMiddlewareTest(APITestCase):
+    def _request(self, method):
+        from importlib import import_module
+        from django.conf import settings
+        from django.test import RequestFactory
+        store = import_module(settings.SESSION_ENGINE).SessionStore()
+        store["a"] = 1
+        store.save()
+        request = getattr(RequestFactory(), method.lower())("/api/profile")
+        request.session = import_module(settings.SESSION_ENGINE).SessionStore(store.session_key)
+        request.session["last_activity"] = 1
+        store.delete()  # otra petición cerró la sesión mientras tanto
+        return request
+
+    def test_read_after_concurrent_logout_keeps_response(self):
+        from django.http import HttpResponse
+        from account.middleware import SafeSessionMiddleware
+        response = HttpResponse("ok")
+        middleware = SafeSessionMiddleware(lambda r: response)
+        self.assertIs(middleware.process_response(self._request("GET"), response), response)
+
+    def test_write_after_concurrent_logout_still_fails(self):
+        from django.contrib.sessions.exceptions import SessionInterrupted
+        from django.http import HttpResponse
+        from account.middleware import SafeSessionMiddleware
+        response = HttpResponse("ok")
+        middleware = SafeSessionMiddleware(lambda r: response)
+        with self.assertRaises(SessionInterrupted):
+            middleware.process_response(self._request("POST"), response)
