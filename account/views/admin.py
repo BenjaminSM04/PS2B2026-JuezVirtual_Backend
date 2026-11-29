@@ -15,7 +15,7 @@ from utils.shortcuts import rand_str
 from ..decorators import super_admin_required
 from ..models import AdminType, ProblemPermission, User, UserProfile
 from ..serializers import EditUserSerializer, UserAdminSerializer, GenerateUserSerializer
-from ..serializers import ImportUserSeralizer
+from ..serializers import ImportUserSeralizer, USERNAME_RE, USERNAME_ERROR
 
 
 class UserAdminAPI(APIView):
@@ -31,6 +31,8 @@ class UserAdminAPI(APIView):
         for user_data in data:
             if len(user_data) != 4 or len(user_data[0]) > 32:
                 return self.error(f"Error occurred while processing data '{user_data}'")
+            if not USERNAME_RE.match(user_data[0]):
+                return self.error(f"{USERNAME_ERROR} Usuario no válido: '{user_data[0]}'")
             user_list.append(User(username=user_data[0], password=make_password(user_data[1]), email=user_data[2]))
 
         try:
@@ -173,6 +175,8 @@ class GenerateUserAPI(APIView):
             return self.error("Username should not more than 32 characters")
         if data["number_from"] > data["number_to"]:
             return self.error("Start number must be lower than end number")
+        if not USERNAME_RE.match(f"{data['prefix']}0{data['suffix']}"):
+            return self.error(USERNAME_ERROR)
 
         file_id = rand_str(8)
         filename = f"/tmp/{file_id}.xlsx"

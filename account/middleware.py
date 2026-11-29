@@ -1,10 +1,29 @@
 from django.conf import settings
+from django.contrib.sessions.exceptions import SessionInterrupted
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.db import connection
 from django.utils.timezone import now
 from django.utils.deprecation import MiddlewareMixin
 
 from utils.api import JSONResponse
 from account.models import User
+
+
+class SafeSessionMiddleware(SessionMiddleware):
+    """Evita el 400 en lecturas que coinciden con un cierre de sesión.
+
+    SessionRecordMiddleware anota la actividad en cada petición; si otra pestaña o
+    petición paralela cierra la sesión, guardar esa sesión ya borrada lanza
+    SessionInterrupted. En lecturas basta con no guardarla.
+    """
+
+    def process_response(self, request, response):
+        try:
+            return super().process_response(request, response)
+        except SessionInterrupted:
+            if request.method in ("GET", "HEAD", "OPTIONS"):
+                return response
+            raise
 
 
 class APITokenAuthMiddleware(MiddlewareMixin):
