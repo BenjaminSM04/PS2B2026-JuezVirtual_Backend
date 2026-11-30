@@ -178,3 +178,30 @@ class RepairDifficultyTest(ProblemCreateTestBase):
                 self.run_command(apply=True)
         first.refresh_from_db()
         self.assertEqual(first.difficulty, "Mid")
+
+
+class ImportVisibilityTest(ImportDifficultyTest):
+    def upload_many(self, problems):
+        content = io.BytesIO()
+        with ZipFile(content, "w") as archive:
+            for index, data in enumerate(problems, start=1):
+                archive.writestr(f"{index}/problem.json", json.dumps(data))
+                archive.writestr(f"{index}/testcase/1.in", "1 2\n")
+                archive.writestr(f"{index}/testcase/1.out", "3\n")
+        return self.client.post(self.reverse("import_problem_api"),
+                                {"file": SimpleUploadedFile("problemas.zip", content.getvalue())}, format="multipart")
+
+    def test_import_hidden_problem(self):
+        self.assertSuccess(self.upload(self.payload(display_id="OCULTO-1", visible=False)))
+        self.assertFalse(Problem.objects.get(_id="OCULTO-1").visible)
+
+    def test_import_without_visible_keeps_public(self):
+        self.assertSuccess(self.upload(self.payload(display_id="VISIBLE-1")))
+        self.assertTrue(Problem.objects.get(_id="VISIBLE-1").visible)
+
+    def test_duplicate_display_id_imports_nothing(self):
+        self.assertSuccess(self.upload(self.payload(display_id="REPETIDO")))
+        resp = self.upload_many([self.payload(display_id="NUEVO-1"), self.payload(display_id="REPETIDO")])
+        self.assertEqual(resp.data["error"], "error")
+        self.assertIn("REPETIDO", resp.data["data"])
+        self.assertFalse(Problem.objects.filter(_id="NUEVO-1").exists())
