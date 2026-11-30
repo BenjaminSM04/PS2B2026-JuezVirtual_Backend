@@ -265,6 +265,8 @@ class ImportProblemSerializer(serializers.Serializer):
     tags = serializers.ListField(child=serializers.CharField())
     created_by = serializers.CharField(required=False, allow_blank=True, allow_null=True)
     share_mode = serializers.ChoiceField(choices=ProblemShareMode.choices(), required=False)
+    # Los problemas de competencia se importan ocultos; sin el campo se mantiene el comportamiento anterior.
+    visible = serializers.BooleanField(required=False, default=True)
 
 
 class FPSProblemSerializer(serializers.Serializer):
