@@ -109,6 +109,30 @@ class UserLoginAPITest(APITestCase):
         user = auth.get_user(self.client)
         self.assertTrue(user.is_authenticated)
 
+    def test_login_with_email(self):
+        self.user.email = "Test.User@Univalle.edu"
+        self.user.save()
+        resp = self.client.post(self.login_url, data={"username": " test.user@univalle.edu ", "password": self.password})
+        self.assertDictEqual(resp.data, {"error": None, "data": "Succeeded"})
+        self.assertTrue(auth.get_user(self.client).is_authenticated)
+
+    def test_login_with_email_wrong_password(self):
+        self.user.email = "test@univalle.edu"
+        self.user.save()
+        resp = self.client.post(self.login_url, data={"username": "test@univalle.edu", "password": "invalid_password"})
+        self.assertDictEqual(resp.data, {"error": "error", "data": "Invalid username or password"})
+        self.assertFalse(auth.get_user(self.client).is_authenticated)
+
+    def test_login_with_shared_email_uses_matching_password(self):
+        self.user.email = "comun@univalle.edu"
+        self.user.save()
+        otro = self.create_user(username="otro", password="otra_clave", login=False)
+        otro.email = "comun@univalle.edu"
+        otro.save()
+        resp = self.client.post(self.login_url, data={"username": "comun@univalle.edu", "password": "otra_clave"})
+        self.assertDictEqual(resp.data, {"error": None, "data": "Succeeded"})
+        self.assertEqual(auth.get_user(self.client).username, "otro")
+
     def test_login_with_wrong_info(self):
         response = self.client.post(self.login_url,
                                     data={"username": self.username, "password": "invalid_password"})
