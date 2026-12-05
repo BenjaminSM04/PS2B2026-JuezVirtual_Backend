@@ -3,6 +3,11 @@
 Las notas de administración se leen de este archivo del repositorio instalado.
 Una entrada no confirma que la versión haya sido desplegada.
 
+## [2.2.6] - 2026-12-04
+
+### Cuentas
+- Se puede iniciar sesión con el correo además del nombre de usuario. Primero se intenta como usuario; si falla y el texto tiene «@», se busca por correo sin distinguir mayúsculas. Como el correo no es único, solo entra si la contraseña coincide con exactamente una cuenta.
+
 ## [2.2.5] - 2026-11-30
 
 ### Problemas y juez
