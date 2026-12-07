@@ -103,3 +103,40 @@ class JudgePathSanitizeTest(SubmissionPrepare):
         # Lo guardado no se altera; solo lo que se muestra.
         self.submission.refresh_from_db()
         self.assertIn("/judger/run/", self.submission.statistic_info["err_info"])
+
+
+class GoCompileMessageTest(SubmissionPrepare):
+    def test_hides_go_install_paths(self):
+        from .sanitize import clean_judge_paths
+        err = ("# command-line-arguments\n"
+               '/judger/run/abc/main.go:3:2: "fmt" imported and not used\n'
+               "/usr/lib/go-1.22/src/fmt/print.go:10: note")
+        cleaned = clean_judge_paths(err)
+        self.assertNotIn("/usr/lib/go", cleaned)
+        self.assertNotIn("/judger/", cleaned)
+        self.assertIn("main.go:3:2", cleaned)
+
+    def test_killed_compiler_gets_friendly_message(self):
+        from .sanitize import clean_judge_paths, KILLED_MESSAGE
+        err = "go: error obtaining buildID for go tool compile: signal: killed"
+        self.assertEqual(clean_judge_paths(err), KILLED_MESSAGE)
+
+
+class MemoryLimitVerdictTest(SubmissionPrepare):
+    def test_tle_or_re_over_memory_becomes_mle(self):
+        from judge.dispatcher import JudgeDispatcher
+        from .models import JudgeStatus
+        dispatcher = JudgeDispatcher.__new__(JudgeDispatcher)
+        dispatcher.problem = type("P", (), {"memory_limit": 256})()
+        limit = 256 * 1024 * 1024
+        data = [
+            {"result": JudgeStatus.ACCEPTED, "memory": 1024},
+            {"result": JudgeStatus.REAL_TIME_LIMIT_EXCEEDED, "memory": limit + 1},
+            {"result": JudgeStatus.RUNTIME_ERROR, "memory": limit},
+            {"result": JudgeStatus.CPU_TIME_LIMIT_EXCEEDED, "memory": 4096},
+            {"result": JudgeStatus.WRONG_ANSWER, "memory": limit * 2},
+        ]
+        dispatcher._reclassify_memory_limit(data)
+        self.assertEqual([c["result"] for c in data], [
+            JudgeStatus.ACCEPTED, JudgeStatus.MEMORY_LIMIT_EXCEEDED, JudgeStatus.MEMORY_LIMIT_EXCEEDED,
+            JudgeStatus.CPU_TIME_LIMIT_EXCEEDED, JudgeStatus.WRONG_ANSWER])

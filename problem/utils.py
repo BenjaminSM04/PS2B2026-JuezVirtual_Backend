@@ -7,6 +7,8 @@ from utils.constants import Difficulty
 def difficulty_levels_from_tags(tags):
     tag_levels = {
         "Dificultad: Baja": Difficulty.LOW,
+        # Algunos paquetes importados usan «Fácil» en lugar de «Baja».
+        "Dificultad: Fácil": Difficulty.LOW,
         "Dificultad: Media": Difficulty.MID,
         "Dificultad: Alta": Difficulty.HIGH,
     }
