@@ -1,4 +1,5 @@
 from .models import Submission
+from .sanitize import clean_statistic_info
 from utils.api import serializers
 from utils.serializers import LanguageNameChoiceField
 
@@ -16,7 +17,17 @@ class ShareSubmissionSerializer(serializers.Serializer):
     shared = serializers.BooleanField()
 
 
-class SubmissionModelSerializer(serializers.ModelSerializer):
+class CleanStatisticInfoMixin:
+    """Quita las rutas internas del juez también de los envíos guardados antes del arreglo."""
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if "statistic_info" in data:
+            data["statistic_info"] = clean_statistic_info(data["statistic_info"])
+        return data
+
+
+class SubmissionModelSerializer(CleanStatisticInfoMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Submission
@@ -24,7 +35,7 @@ class SubmissionModelSerializer(serializers.ModelSerializer):
 
 
 # 不显示submission info的serializer, 用于ACM rule_type
-class SubmissionSafeModelSerializer(serializers.ModelSerializer):
+class SubmissionSafeModelSerializer(CleanStatisticInfoMixin, serializers.ModelSerializer):
     problem = serializers.SlugRelatedField(read_only=True, slug_field="_id")
 
     class Meta:
@@ -32,7 +43,7 @@ class SubmissionSafeModelSerializer(serializers.ModelSerializer):
         exclude = ("info", "contest", "ip")
 
 
-class SubmissionListSerializer(serializers.ModelSerializer):
+class SubmissionListSerializer(CleanStatisticInfoMixin, serializers.ModelSerializer):
     problem = serializers.SlugRelatedField(read_only=True, slug_field="_id")
     show_link = serializers.SerializerMethodField()
 
