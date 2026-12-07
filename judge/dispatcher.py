@@ -14,6 +14,7 @@ from options.options import SysOptions
 from problem.models import Problem, ProblemRuleType
 from problem.utils import parse_problem_template
 from submission.models import JudgeStatus, Submission
+from submission.sanitize import clean_judge_paths
 from utils.cache import cache
 from utils.constants import CacheKey
 
@@ -166,7 +167,7 @@ class JudgeDispatcher(DispatcherBase):
 
         if resp["err"]:
             self.submission.result = JudgeStatus.COMPILE_ERROR
-            self.submission.statistic_info["err_info"] = resp["data"]
+            self.submission.statistic_info["err_info"] = clean_judge_paths(resp["data"])
             self.submission.statistic_info["score"] = 0
         else:
             resp["data"].sort(key=lambda x: int(x["test_case"]))
