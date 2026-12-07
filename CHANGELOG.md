@@ -6,7 +6,7 @@ Una entrada no confirma que la versión haya sido desplegada.
 ## [2.2.8] - 2026-12-07
 
 ### Informe QA prod 2.2.8
-- Go vuelve a compilar: la configuración guardada en la base seguía con 3 s de CPU y 5 s reales, y `go build` en frío tarda unos 9 s. La migración `options.0007` sube el límite a 30 s/60 s con `-p=1`. Solo cambia la entrada Go si sigue con los valores antiguos; una configuración personalizada se respeta.
+- Go vuelve a compilar: la configuración guardada en la base seguía con 3 s de CPU y 5 s reales, y `go build` en frío tarda unos 9 s. La migración `options.0007` sube el límite a 30 s/60 s y 2 GB de memoria, con `-p=1`. Solo cambia la entrada Go si sigue con los valores antiguos; una configuración personalizada se respeta.
 - Errores de compilación de Go: ya no se muestran rutas de la instalación (`/usr/lib/go-*`, caché de compilación). Si el compilador muere por el límite del juez («signal: killed»), se muestra un mensaje que dice que no es un error del código.
 - Exceso de memoria: si un caso termina en TLE o RE pero la memoria usada alcanza el límite del problema, el veredicto pasa a «Memoria excedida». Así se juzgan los envíos nuevos; los ya juzgados no cambian sin rejuzgar.
 - La etiqueta «Dificultad: Fácil» se une a «Dificultad: Baja» (migración `problem.0019`) y al importar cuenta como dificultad baja.

@@ -166,9 +166,9 @@ print(add(1, 2))
     }
 }
 
-GO_COMPILE_LIMITS_LEGACY = {"max_cpu_time": 3000, "max_real_time": 5000,
+GO_COMPILE_LIMITS_LEGACY = {"max_cpu_time": 3000, "max_real_time": 5000, "max_memory": 1024 * 1024 * 1024,
                             "compile_command": "/usr/bin/go build -o {exe_path} {src_path}"}
-GO_COMPILE_LIMITS = {"max_cpu_time": 30000, "max_real_time": 60000,
+GO_COMPILE_LIMITS = {"max_cpu_time": 30000, "max_real_time": 60000, "max_memory": 2 * 1024 * 1024 * 1024,
                      "compile_command": "/usr/bin/go build -p=1 -o {exe_path} {src_path}"}
 
 _go_lang_config = {
@@ -192,10 +192,10 @@ func main() {
     "compile": {
         "src_name": "main.go",
         "exe_name": "main",
-        # Compilar Go en frío tarda ~9 s en el servidor; con los 3 s / 5 s de antes el juez lo mataba.
+        # Compilar Go en frío tarda ~9 s en el servidor; con 3 s / 5 s y 1 GB el juez lo mataba (signal 9).
         "max_cpu_time": GO_COMPILE_LIMITS["max_cpu_time"],
         "max_real_time": GO_COMPILE_LIMITS["max_real_time"],
-        "max_memory": 1024 * 1024 * 1024,
+        "max_memory": GO_COMPILE_LIMITS["max_memory"],
         "compile_command": GO_COMPILE_LIMITS["compile_command"],
         "env": ["GOCACHE=/tmp", "GOPATH=/tmp", "GOMAXPROCS=1"] + default_env
     },

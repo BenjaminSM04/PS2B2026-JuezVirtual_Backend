@@ -1,4 +1,4 @@
-"""Copia a la base los límites de compilación de Go del código (30 s de CPU, 60 s reales).
+"""Copia a la base los límites de compilación de Go del código (30 s de CPU, 60 s reales, 2 GB).
 
 La configuración de lenguajes se guardó en la base con los valores antiguos (3 s / 5 s) y el
 juez mataba al compilador de Go (signal 9) con código válido. Solo se cambian los campos que
@@ -6,9 +6,9 @@ siguen con el valor antiguo: una configuración personalizada se respeta.
 """
 from django.db import migrations
 
-ANTERIOR = {"max_cpu_time": 3000, "max_real_time": 5000,
+ANTERIOR = {"max_cpu_time": 3000, "max_real_time": 5000, "max_memory": 1024 * 1024 * 1024,
             "compile_command": "/usr/bin/go build -o {exe_path} {src_path}"}
-NUEVO = {"max_cpu_time": 30000, "max_real_time": 60000,
+NUEVO = {"max_cpu_time": 30000, "max_real_time": 60000, "max_memory": 2 * 1024 * 1024 * 1024,
          "compile_command": "/usr/bin/go build -p=1 -o {exe_path} {src_path}"}
 
 
