@@ -200,7 +200,7 @@ class UserRegisterAPITest(CaptchaTest):
         self.captcha = rand_str(4)
 
         self.data = {"username": "test_user", "password": "TestUser123",
-                     "real_name": "real_name", "email": "test@qduoj.com",
+                     "real_name": "Juan Pérez", "email": "test@qduoj.com",
                      "captcha": self._set_captcha(self.client.session)}
 
     def test_website_config_limit(self):
@@ -226,9 +226,55 @@ class UserRegisterAPITest(CaptchaTest):
         self.assertFalse(User.objects.filter(email=self.data["email"]).exists())
 
     def test_register_accepts_common_usernames(self):
-        self.data["username"] = "Juan.Pérez-2026_univalle@edu"
+        for i, username in enumerate(["Juan_Perez-26", "abcd", "a" * 16]):
+            self.data["username"] = username
+            self.data["email"] = f"comun{i}@qduoj.com"
+            self.data["captcha"] = self._set_captcha(self.client.session)
+            response = self.client.post(self.register_url, data=self.data)
+            self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"}, username)
+
+    def test_register_rejects_usernames_out_of_form_rules(self):
+        # Mismas reglas que el formulario: 4 a 16 caracteres, letras sin tilde, números, - y _.
+        for username in ["abc", "a" * 17, "juan.perez", "pérez_ana", "ana@uni"]:
+            self.data["username"] = username
+            self.data["captcha"] = self._set_captcha(self.client.session)
+            response = self.client.post(self.register_url, data=self.data)
+            self.assertEqual(response.data["error"], "invalid-username", username)
+        self.assertFalse(User.objects.filter(email=self.data["email"]).exists())
+
+    def test_register_rejects_long_email(self):
+        # 52 caracteres: el límite es 50.
+        self.data["email"] = "a" * 39 + "@qduoj.com.bo"
+        self.assertEqual(len(self.data["email"]), 52)
+        response = self.client.post(self.register_url, data=self.data)
+        self.assertEqual(response.data["error"], "invalid-email")
+        self.data["email"] = "a" * 37 + "@qduoj.com.bo"
+        self.data["captcha"] = self._set_captcha(self.client.session)
         response = self.client.post(self.register_url, data=self.data)
         self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"})
+
+    def test_register_rejects_long_password(self):
+        self.data["password"] = "Aa1" + "x" * 62
+        response = self.client.post(self.register_url, data=self.data)
+        self.assertEqual(response.data["error"], "invalid-password")
+
+    def test_register_requires_valid_real_name(self):
+        for real_name in [None, "", "   ", "Jo", "x" * 51, "Juan123", "<b>Ana</b>", "Ana_Pérez", "..."]:
+            if real_name is None:
+                self.data.pop("real_name", None)
+            else:
+                self.data["real_name"] = real_name
+            self.data["captcha"] = self._set_captcha(self.client.session)
+            response = self.client.post(self.register_url, data=self.data)
+            self.assertEqual(response.data["error"], "invalid-real_name", real_name)
+        self.assertFalse(User.objects.filter(username=self.data["username"]).exists())
+
+    def test_register_normalizes_real_name(self):
+        self.data["real_name"] = "  María   José  O'Neil-Núñez "
+        response = self.client.post(self.register_url, data=self.data)
+        self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"})
+        profile = UserProfile.objects.get(user__username=self.data["username"])
+        self.assertEqual(profile.real_name, "María José O'Neil-Núñez")
 
     def test_register_with_correct_info(self):
         response = self.client.post(self.register_url, data=self.data)
@@ -241,9 +287,8 @@ class UserRegisterAPITest(CaptchaTest):
         self.data.pop("real_name")
         self.data["captcha"] = self._set_captcha(self.client.session)
         response = self.client.post(self.register_url, data=self.data)
-        self.assertDictEqual(response.data, {"error": None, "data": "Succeeded"})
-        profile = UserProfile.objects.get(user__username=self.data["username"])
-        self.assertIsNone(profile.real_name)
+        self.assertEqual(response.data["error"], "invalid-real_name")
+        self.assertFalse(User.objects.filter(username=self.data["username"]).exists())
 
     def test_username_already_exists(self):
         self.test_register_with_correct_info()
@@ -594,7 +639,7 @@ class AdminUserTest(APITestCase):
         self.username = self.password = "test"
         self.regular_user = self.create_user(username=self.username, password=self.password, login=False)
         self.url = self.reverse("user_admin_api")
-        self.data = {"id": self.regular_user.id, "username": self.username, "real_name": "test_name",
+        self.data = {"id": self.regular_user.id, "username": self.username, "real_name": "Test Name",
                      "email": "test@qq.com", "admin_type": AdminType.REGULAR_USER,
                      "problem_permission": ProblemPermission.OWN, "open_api": True,
                      "two_factor_auth": False, "is_disabled": False}
@@ -665,8 +710,8 @@ class AdminUserTest(APITestCase):
         self.assertEqual(User.objects.get(id=self.regular_user.id).open_api_appkey, key)
 
     def test_import_users(self):
-        data = {"users": [["user1", "pass1", "eami1@e.com", "user1"],
-                          ["user2", "pass3", "eamil3@e.com", "user2"]]
+        data = {"users": [["user1", "pass1", "eami1@e.com", "User Uno"],
+                          ["user2", "pass3", "eamil3@e.com", "User Dos"]]
                 }
         resp = self.client.post(self.url, data)
         self.assertSuccess(resp)
@@ -674,14 +719,25 @@ class AdminUserTest(APITestCase):
         self.assertEqual(User.objects.all().count(), 4)
 
     def test_import_rejects_unsafe_username(self):
-        data = {"users": [["user one", "pass1", "eami1@e.com", "user1"]]}
+        data = {"users": [["user one", "pass1", "eami1@e.com", "User Uno"]]}
         resp = self.client.post(self.url, data)
         self.assertEqual(resp.data["error"], "error")
         self.assertEqual(User.objects.all().count(), 2)
 
+    def test_import_rejects_invalid_rows(self):
+        rows = [["user1", "pass1", "a" * 45 + "@e.com", "User Uno"],
+                ["user1", "pass1", "no-es-correo", "User Uno"],
+                ["user1", "x" * 65, "eami1@e.com", "User Uno"],
+                ["user1", "pass1", "eami1@e.com", "user1"],
+                ["user1", "pass1", "eami1@e.com", "Ab"]]
+        for row in rows:
+            resp = self.client.post(self.url, {"users": [row]})
+            self.assertIsNotNone(resp.data["error"], row)
+        self.assertEqual(User.objects.all().count(), 2)
+
     def test_import_duplicate_user(self):
-        data = {"users": [["user1", "pass1", "eami1@e.com", "user1"],
-                          ["user1", "pass1", "eami1@e.com", "user1"]]
+        data = {"users": [["user1", "pass1", "eami1@e.com", "User Uno"],
+                          ["user1", "pass1", "eami1@e.com", "User Uno"]]
                 }
         resp = self.client.post(self.url, data)
         self.assertFailed(resp, "DETAIL:  Key (username)=(user1) already exists.")

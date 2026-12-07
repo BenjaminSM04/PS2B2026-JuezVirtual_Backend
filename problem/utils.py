@@ -13,12 +13,23 @@ def difficulty_levels_from_tags(tags):
     return {tag_levels[tag] for tag in tags if tag in tag_levels}
 
 
+# Banco de práctica de la cátedra: el prefijo del ID indica el nivel (BAS-SUMA-001, ALT-...).
+ID_PREFIX_LEVELS = {"BAS": Difficulty.LOW, "MED": Difficulty.MID, "ALT": Difficulty.HIGH}
+
+
+def difficulty_from_display_id(display_id):
+    prefix = str(display_id or "").split("-", 1)[0].upper()
+    return ID_PREFIX_LEVELS.get(prefix)
+
+
 def resolve_import_difficulty(problem_info):
     # El serializer valida el campo explícito antes de resolver las etiquetas.
     if "difficulty" in problem_info:
         return problem_info["difficulty"]
     levels = difficulty_levels_from_tags(problem_info.get("tags", []))
-    return levels.pop() if len(levels) == 1 else Difficulty.MID
+    if len(levels) == 1:
+        return levels.pop()
+    return difficulty_from_display_id(problem_info.get("display_id")) or Difficulty.MID
 
 
 TEMPLATE_BASE = """//PREPEND BEGIN

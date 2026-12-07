@@ -474,3 +474,32 @@ ddd
         self.assertEqual(ret["prepend"], "aaa\n")
         self.assertEqual(ret["template"], "")
         self.assertEqual(ret["append"], "ccc\n")
+
+
+class DificultadPorPrefijoTest(ProblemCreateTestBase):
+    def test_import_deduce_nivel_del_prefijo(self):
+        from .utils import resolve_import_difficulty
+        self.assertEqual(resolve_import_difficulty({"display_id": "BAS-SUMA-001", "tags": ["Aritmética"]}), "Low")
+        self.assertEqual(resolve_import_difficulty({"display_id": "med-x", "tags": []}), "Mid")
+        self.assertEqual(resolve_import_difficulty({"display_id": "ALT-GRAFO-003", "tags": []}), "High")
+        self.assertEqual(resolve_import_difficulty({"display_id": "BLZ2-145", "tags": []}), "Mid")
+        # El campo explícito y la etiqueta de dificultad mandan sobre el prefijo.
+        self.assertEqual(resolve_import_difficulty({"display_id": "ALT-1", "difficulty": "Low"}), "Low")
+        self.assertEqual(resolve_import_difficulty({"display_id": "ALT-1", "tags": ["Dificultad: Baja"]}), "Low")
+
+    def test_migracion_ajusta_solo_los_que_siguen_en_media(self):
+        import importlib
+        from django.apps import apps
+        migration = importlib.import_module("problem.migrations.0018_dificultad_por_prefijo")
+        admin = self.create_admin(login=False)
+        created = {}
+        for _id, level in [("BAS-A-001", "Mid"), ("ALT-B-001", "Mid"), ("MED-C-001", "Mid"),
+                           ("ALT-D-002", "Low"), ("BLZ2-9", "Mid")]:
+            data = copy.deepcopy(DEFAULT_PROBLEM_DATA)
+            data.pop("tags")
+            data.update(_id=_id, difficulty=level, created_by=admin)
+            created[_id] = Problem.objects.create(**data)
+        migration.asignar(apps, None)
+        result = dict(Problem.objects.values_list("_id", "difficulty"))
+        self.assertEqual(result, {"BAS-A-001": "Low", "ALT-B-001": "High", "MED-C-001": "Mid",
+                                  "ALT-D-002": "Low", "BLZ2-9": "Mid"})

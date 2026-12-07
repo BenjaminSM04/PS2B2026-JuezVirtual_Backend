@@ -3,6 +3,18 @@
 Las notas de administración se leen de este archivo del repositorio instalado.
 Una entrada no confirma que la versión haya sido desplegada.
 
+## [2.2.7] - 2026-12-07
+
+### Cuentas
+- Registro: el nombre real es obligatorio (3 a 50 caracteres, solo letras con espacios, apóstrofos, puntos o guiones; se quitan los espacios repetidos). El usuario sigue la regla del formulario: 4 a 16 caracteres, letras sin tilde, números, `-` y `_`.
+- Límites comunes: correo de hasta 50 caracteres (registro, cambio de correo, recuperación y edición admin) y contraseña de hasta 64. El inicio de sesión, el captcha y el token de recuperación también tienen tope.
+- El perfil y la edición admin validan el nombre real con la misma regla; la edición admin admite dejarlo vacío solo para cuentas antiguas o generadas.
+- Importar usuarios revisa cada fila (usuario, contraseña, correo y nombre real) y nombra la fila con el problema; no se crea ninguna cuenta si una falla.
+
+### Informe QA del 07/12
+- Problemas: los BAS-* pasan a «Baja» y los ALT-* a «Alta» (migración `problem.0018`, solo si seguían en «Media»). Al importar, si el ZIP no trae dificultad ni etiqueta «Dificultad: …», se deduce del prefijo del ID (BAS, MED, ALT).
+- Error de compilación: el detalle ya no muestra la ruta interna del juez (`/judger/run/<id>/main.c` → `main.c`), tanto en envíos nuevos como en los guardados.
+
 ## [2.2.6] - 2026-12-04
 
 ### Cuentas
