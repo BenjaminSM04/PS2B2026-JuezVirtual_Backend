@@ -32,9 +32,52 @@ def validate_username(value):
     return value
 
 
+# Límites de los campos de cuenta (el frontend usa los mismos en sus formularios).
+EMAIL_MAX_LENGTH = 50
+PASSWORD_MAX_LENGTH = 64
+REAL_NAME_MIN_LENGTH = 3
+REAL_NAME_MAX_LENGTH = 50
+REGISTER_USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{4,16}\Z")
+REGISTER_USERNAME_ERROR = "El usuario debe tener entre 4 y 16 caracteres: letras sin tilde, números, - o _."
+# Palabras de letras (con tildes y ñ) separadas por un espacio, apóstrofo, punto o guion.
+REAL_NAME_RE = re.compile(r"^[^\W\d_]+(?:[ '.-]{1,2}[^\W\d_]+)*\.?\Z")
+REAL_NAME_ERROR = "El nombre real solo puede tener letras, espacios, apóstrofos, puntos y guiones."
+
+
+def validate_register_username(value):
+    if not REGISTER_USERNAME_RE.match(value or ""):
+        raise serializers.ValidationError(REGISTER_USERNAME_ERROR)
+    return value
+
+
+def validate_real_name(value):
+    if not REAL_NAME_RE.match(value or ""):
+        raise serializers.ValidationError(REAL_NAME_ERROR)
+    return value
+
+
+class RealNameField(serializers.CharField):
+    """Nombre real: sin espacios repetidos, de 3 a 50 caracteres y solo letras con separadores."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("min_length", REAL_NAME_MIN_LENGTH)
+        kwargs.setdefault("max_length", REAL_NAME_MAX_LENGTH)
+        super().__init__(**kwargs)
+        self.validators.append(validate_real_name)
+
+    def to_internal_value(self, data):
+        return " ".join(super().to_internal_value(data).split())
+
+
+def password_field(**kwargs):
+    return serializers.CharField(min_length=8, max_length=PASSWORD_MAX_LENGTH,
+                                 validators=[validate_password_strength], **kwargs)
+
+
 class UserLoginSerializer(serializers.Serializer):
-    username = serializers.CharField()
-    password = serializers.CharField()
+    # Se acepta usuario o correo; los límites evitan procesar textos enormes.
+    username = serializers.CharField(max_length=EMAIL_MAX_LENGTH + 14)
+    password = serializers.CharField(max_length=128)
     tfa_code = serializers.CharField(required=False, allow_blank=True)
 
 
@@ -44,22 +87,23 @@ class UsernameOrEmailCheckSerializer(serializers.Serializer):
 
 
 class UserRegisterSerializer(serializers.Serializer):
-    username = serializers.CharField(max_length=32, validators=[validate_username])
-    password = serializers.CharField(min_length=8, validators=[validate_password_strength])
-    email = serializers.EmailField(max_length=64)
-    real_name = serializers.CharField(max_length=32, allow_blank=True, required=False)
-    captcha = serializers.CharField()
+    username = serializers.CharField(max_length=16, validators=[validate_register_username])
+    password = password_field()
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
+    # El nombre real es obligatorio: los docentes lo usan para identificar a cada estudiante.
+    real_name = RealNameField()
+    captcha = serializers.CharField(max_length=16)
 
 
 class UserChangePasswordSerializer(serializers.Serializer):
-    old_password = serializers.CharField()
-    new_password = serializers.CharField(min_length=8, validators=[validate_password_strength])
+    old_password = serializers.CharField(max_length=128)
+    new_password = password_field()
     tfa_code = serializers.CharField(required=False, allow_blank=True)
 
 
 class UserChangeEmailSerializer(serializers.Serializer):
     password = serializers.CharField()
-    new_email = serializers.EmailField(max_length=64)
+    new_email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     tfa_code = serializers.CharField(required=False, allow_blank=True)
 
 
@@ -114,10 +158,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
 class EditUserSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     username = serializers.CharField(max_length=32)
-    real_name = serializers.CharField(max_length=32, allow_blank=True, allow_null=True)
-    password = serializers.CharField(min_length=8, allow_blank=True, required=False, default=None,
-                                     validators=[validate_password_strength])
-    email = serializers.EmailField(max_length=64)
+    # Vacío solo para cuentas antiguas o generadas sin nombre; si se escribe, se valida.
+    real_name = RealNameField(allow_blank=True, allow_null=True)
+    password = password_field(allow_blank=True, required=False, default=None)
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
     admin_type = serializers.ChoiceField(choices=(AdminType.REGULAR_USER, AdminType.TEACHER,
                                                   AdminType.ADMIN, AdminType.SUPER_ADMIN))
     problem_permission = serializers.ChoiceField(choices=(ProblemPermission.NONE, ProblemPermission.OWN,
@@ -128,7 +172,7 @@ class EditUserSerializer(serializers.Serializer):
 
 
 class EditUserProfileSerializer(serializers.Serializer):
-    real_name = serializers.CharField(max_length=32, allow_null=True, required=False)
+    real_name = RealNameField(required=False)
     avatar = serializers.CharField(max_length=256, allow_blank=True, required=False)
     blog = serializers.URLField(max_length=256, allow_blank=True, required=False)
     mood = serializers.CharField(max_length=256, allow_blank=True, required=False)
@@ -143,14 +187,14 @@ class EditUserProfileSerializer(serializers.Serializer):
 
 
 class ApplyResetPasswordSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    captcha = serializers.CharField()
+    email = serializers.EmailField(max_length=EMAIL_MAX_LENGTH)
+    captcha = serializers.CharField(max_length=16)
 
 
 class ResetPasswordSerializer(serializers.Serializer):
-    token = serializers.CharField()
-    password = serializers.CharField(min_length=8, validators=[validate_password_strength])
-    captcha = serializers.CharField()
+    token = serializers.CharField(max_length=64)
+    password = password_field()
+    captcha = serializers.CharField(max_length=16)
 
 
 class SSOSerializer(serializers.Serializer):
