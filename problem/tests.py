@@ -503,3 +503,22 @@ class DificultadPorPrefijoTest(ProblemCreateTestBase):
         result = dict(Problem.objects.values_list("_id", "difficulty"))
         self.assertEqual(result, {"BAS-A-001": "Low", "ALT-B-001": "High", "MED-C-001": "Mid",
                                   "ALT-D-002": "Low", "BLZ2-9": "Mid"})
+
+    def test_facil_equivale_a_baja(self):
+        import importlib
+        from django.apps import apps
+        from .utils import resolve_import_difficulty
+        self.assertEqual(resolve_import_difficulty({"display_id": "X-1", "tags": ["Dificultad: Fácil"]}), "Low")
+        migration = importlib.import_module("problem.migrations.0019_unifica_dificultad_facil")
+        admin = self.create_admin(login=False)
+        facil = ProblemTag.objects.create(name="Dificultad: Fácil")
+        data = copy.deepcopy(DEFAULT_PROBLEM_DATA)
+        data.pop("tags")
+        data.update(_id="F-1", difficulty="Mid", created_by=admin)
+        problem = Problem.objects.create(**data)
+        problem.tags.add(facil)
+        migration.unificar(apps, None)
+        problem.refresh_from_db()
+        self.assertEqual(list(problem.tags.values_list("name", flat=True)), ["Dificultad: Baja"])
+        self.assertEqual(problem.difficulty, "Low")
+        self.assertFalse(ProblemTag.objects.filter(name="Dificultad: Fácil").exists())
