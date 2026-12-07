@@ -3,6 +3,26 @@
 Las notas de administración se leen de este archivo del repositorio instalado.
 Una entrada no confirma que la versión haya sido desplegada.
 
+## [2.2.7] - 2026-12-07
+
+### Cuentas
+- Registro: el nombre real es obligatorio (3 a 50 caracteres, solo letras con espacios, apóstrofos, puntos o guiones; se quitan los espacios repetidos). El usuario sigue la regla del formulario: 4 a 16 caracteres, letras sin tilde, números, `-` y `_`.
+- Límites comunes: correo de hasta 50 caracteres (registro, cambio de correo, recuperación y edición admin) y contraseña de hasta 64. El inicio de sesión, el captcha y el token de recuperación también tienen tope.
+- El perfil y la edición admin validan el nombre real con la misma regla; la edición admin admite dejarlo vacío solo para cuentas antiguas o generadas.
+- Importar usuarios revisa cada fila (usuario, contraseña, correo y nombre real) y nombra la fila con el problema; no se crea ninguna cuenta si una falla.
+
+## [2.2.6] - 2026-12-04
+
+### Cuentas
+- Se puede iniciar sesión con el correo además del nombre de usuario. Primero se intenta como usuario; si falla y el texto tiene «@», se busca por correo sin distinguir mayúsculas. Como el correo no es único, solo entra si la contraseña coincide con exactamente una cuenta.
+
+## [2.2.5] - 2026-11-30
+
+### Problemas y juez
+- La importación de problemas respeta `"visible": false` del ZIP: los problemas de competencia quedan ocultos de la lista pública y se agregan a cada concurso desde «Agregar problema público». Sin el campo siguen visibles como antes.
+- Un ZIP con un ID de problema que ya existe se rechaza con un mensaje que nombra el ID y no importa ninguno de sus problemas (antes respondía «server error»).
+- Java se ejecuta con los avisos de la JVM en stderr y con el GC serie: un aviso de la JVM ya no se compara como parte de la salida ni convierte una solución correcta en «Respuesta incorrecta». La migración `options.0006` actualiza el comando guardado solo si es el original.
+
 ## [2.2.4] - 2026-11-29
 
 ### Cuentas
