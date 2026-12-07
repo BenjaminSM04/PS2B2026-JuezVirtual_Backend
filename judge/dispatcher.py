@@ -102,6 +102,16 @@ class JudgeDispatcher(DispatcherBase):
         else:
             self.problem = Problem.objects.get(id=problem_id)
 
+    def _reclassify_memory_limit(self, resp_data):
+        # El juez a veces reporta TLE o RE cuando el proceso muere por agotar la memoria
+        # (p. ej. un vector enorme): si la memoria usada supera el límite, el veredicto es MLE.
+        limit = 1024 * 1024 * self.problem.memory_limit
+        retime = (JudgeStatus.CPU_TIME_LIMIT_EXCEEDED, JudgeStatus.REAL_TIME_LIMIT_EXCEEDED,
+                  JudgeStatus.RUNTIME_ERROR)
+        for case in resp_data:
+            if case.get("result") in retime and (case.get("memory") or 0) >= limit:
+                case["result"] = JudgeStatus.MEMORY_LIMIT_EXCEEDED
+
     def _compute_statistic_info(self, resp_data):
         # 用时和内存占用保存为多个测试点中最长的那个
         self.submission.statistic_info["time_cost"] = max([x["cpu_time"] for x in resp_data])
@@ -171,6 +181,7 @@ class JudgeDispatcher(DispatcherBase):
             self.submission.statistic_info["score"] = 0
         else:
             resp["data"].sort(key=lambda x: int(x["test_case"]))
+            self._reclassify_memory_limit(resp["data"])
             self.submission.info = resp
             self._compute_statistic_info(resp["data"])
             error_test_case = list(filter(lambda case: case["result"] != 0, resp["data"]))
