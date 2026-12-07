@@ -672,6 +672,11 @@ class ImportProblemAPI(APIView, TestCaseZipProcessor):
                                     return self.error(f"Unsupported language {item}")
 
                         problem_info["display_id"] = problem_info["display_id"][:24]
+                        display_id = problem_info["display_id"]
+                        if Problem.objects.filter(_id=display_id, contest__isnull=True).exists():
+                            # APIError deshace la transacción: no queda importada una parte del ZIP.
+                            raise APIError(msg=f"Ya existe un problema con el ID «{display_id}»; cambia el "
+                                               "display_id del ZIP. No se importó ningún problema.")
                         for k, v in problem_info["template"].items():
                             problem_info["template"][k] = build_problem_template(v["prepend"], v["template"],
                                                                                  v["append"])
@@ -711,7 +716,7 @@ class ImportProblemAPI(APIView, TestCaseZipProcessor):
                                                              languages=SysOptions.language_names,
                                                              created_by=resolved_creator,
                                                              share_mode=share_mode,
-                                                             visible=True,
+                                                             visible=problem_info["visible"],
                                                              difficulty=resolve_import_difficulty(problem_info),
                                                              total_score=sum(item["score"] for item in test_case_score)
                                                              if rule_type == ProblemRuleType.OI else 0,

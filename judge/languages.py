@@ -98,6 +98,13 @@ _cpp_lang_spj_config = {
     "seccomp_rule": "c_cpp"
 }
 
+# Los avisos de la JVM (p. ej. «Failed to start thread» bajo carga) van a stderr: en stdout el
+# juez los comparaba con la salida esperada y una solución correcta quedaba como WA. El GC serie
+# crea menos hilos, lo que reduce ese riesgo cuando se juzgan muchos casos en paralelo.
+JAVA_RUN_COMMAND_LEGACY = "/usr/bin/java -cp {exe_dir} -XX:MaxRAM={max_memory}k Main"
+JAVA_RUN_COMMAND = ("/usr/bin/java -cp {exe_dir} -XX:MaxRAM={max_memory}k -XX:+UseSerialGC "
+                    "-Xlog:disable -Xlog:all=warning:stderr Main")
+
 _java_lang_config = {
     "template": """//PREPEND BEGIN
 class Main {
@@ -124,7 +131,7 @@ class Main {
         "compile_command": "/usr/bin/javac {src_path} -d {exe_dir}"
     },
     "run": {
-        "command": "/usr/bin/java -cp {exe_dir} -XX:MaxRAM={max_memory}k Main",
+        "command": JAVA_RUN_COMMAND,
         "seccomp_rule": None,
         "env": default_env,
         "memory_limit_check_only": 1

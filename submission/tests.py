@@ -76,3 +76,30 @@ class SubmissionAPITest(SubmissionPrepare):
         self.assertDictEqual(resp.data, {"error": "error",
                                          "data": "Python3 is not allowed in the problem"})
         judge_task.assert_not_called()
+
+
+class JudgePathSanitizeTest(SubmissionPrepare):
+    ERR = ("/judger/run/3f2a9c1e-77b0-4d1c-9a3b-1f2e3d4c5b6a/main.c: In function 'main':\n"
+           "/judger/run/3f2a9c1e-77b0-4d1c-9a3b-1f2e3d4c5b6a/main.c:1:23: error: expected ';' before '}' token")
+
+    def test_clean_judge_paths(self):
+        from .sanitize import clean_judge_paths
+        cleaned = clean_judge_paths(self.ERR)
+        self.assertNotIn("/judger/", cleaned)
+        self.assertTrue(cleaned.startswith("main.c: In function 'main':"))
+        self.assertIn("main.c:1:23: error", cleaned)
+        self.assertEqual(clean_judge_paths("/judger/spj/abc123/spj-1.cpp:3: x"), "spj-1.cpp:3: x")
+        self.assertIsNone(clean_judge_paths(None))
+
+    def test_serializers_hide_paths_of_stored_submissions(self):
+        from .serializers import SubmissionModelSerializer, SubmissionSafeModelSerializer
+        self._create_problem_and_submission()
+        self.submission.statistic_info = {"err_info": self.ERR, "score": 0}
+        self.submission.save()
+        for serializer in (SubmissionModelSerializer, SubmissionSafeModelSerializer):
+            info = serializer(self.submission).data["statistic_info"]
+            self.assertNotIn("/judger/", info["err_info"])
+            self.assertEqual(info["score"], 0)
+        # Lo guardado no se altera; solo lo que se muestra.
+        self.submission.refresh_from_db()
+        self.assertIn("/judger/run/", self.submission.statistic_info["err_info"])

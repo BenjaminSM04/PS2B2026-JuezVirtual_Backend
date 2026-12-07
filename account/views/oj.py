@@ -157,6 +157,20 @@ class CheckTFARequiredAPI(APIView):
 
 
 class UserLoginAPI(APIView):
+    @staticmethod
+    def _authenticate_by_email(email, password):
+        """
+        Permite iniciar sesión con el correo. El correo no es único en la base de datos,
+        así que solo se acepta si la contraseña coincide con exactamente una cuenta.
+        """
+        email = email.strip()
+        if not email:
+            return None
+        usernames = User.objects.filter(email__iexact=email).values_list("username", flat=True)[:5]
+        matches = [user for user in (auth.authenticate(username=username, password=password) for username in usernames)
+                   if user is not None]
+        return matches[0] if len(matches) == 1 else None
+
     @validate_serializer(UserLoginSerializer)
     def post(self, request):
         """
@@ -164,6 +178,8 @@ class UserLoginAPI(APIView):
         """
         data = request.data
         user = auth.authenticate(username=data["username"], password=data["password"])
+        if user is None and "@" in data["username"]:
+            user = self._authenticate_by_email(data["username"], data["password"])
         # None is returned if username or password is wrong
         if user:
             if user.is_disabled:

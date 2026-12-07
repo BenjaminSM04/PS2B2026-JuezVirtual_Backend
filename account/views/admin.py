@@ -6,6 +6,9 @@ from django.db import transaction, IntegrityError
 from django.db.models import Q
 from django.http import HttpResponse
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
+from rest_framework import serializers
 
 from submission.models import Submission
 from utils.api import APIView, validate_serializer
@@ -16,6 +19,29 @@ from ..decorators import super_admin_required
 from ..models import AdminType, ProblemPermission, User, UserProfile
 from ..serializers import EditUserSerializer, UserAdminSerializer, GenerateUserSerializer
 from ..serializers import ImportUserSeralizer, USERNAME_RE, USERNAME_ERROR
+from ..serializers import EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, RealNameField
+
+
+def _import_row_error(row):
+    """Devuelve el motivo por el que una fila importada no es válida, o None si lo es."""
+    username, password, email, real_name = row
+    if not USERNAME_RE.match(username):
+        return f"{USERNAME_ERROR} Usuario no válido: '{username}'"
+    if not 1 <= len(password) <= PASSWORD_MAX_LENGTH:
+        return f"La contraseña de '{username}' debe tener entre 1 y {PASSWORD_MAX_LENGTH} caracteres."
+    if len(email) > EMAIL_MAX_LENGTH:
+        return f"El correo de '{username}' supera {EMAIL_MAX_LENGTH} caracteres."
+    try:
+        validate_email(email)
+    except DjangoValidationError:
+        return f"El correo de '{username}' no es válido: '{email}'"
+    field = RealNameField()
+    try:
+        row[3] = field.run_validation(real_name)
+    except serializers.ValidationError as e:
+        detail = " ".join(str(m) for m in e.detail)
+        return f"Nombre real de '{username}': {detail}"
+    return None
 
 
 class UserAdminAPI(APIView):
@@ -31,8 +57,9 @@ class UserAdminAPI(APIView):
         for user_data in data:
             if len(user_data) != 4 or len(user_data[0]) > 32:
                 return self.error(f"Error occurred while processing data '{user_data}'")
-            if not USERNAME_RE.match(user_data[0]):
-                return self.error(f"{USERNAME_ERROR} Usuario no válido: '{user_data[0]}'")
+            row_error = _import_row_error(user_data)
+            if row_error:
+                return self.error(row_error)
             user_list.append(User(username=user_data[0], password=make_password(user_data[1]), email=user_data[2]))
 
         try:
